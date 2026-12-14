@@ -357,6 +357,7 @@
     "import.password": "Password of import data",
     "import.processing_file": "Importing data",
     "import.select_file": "Select import file",
+    "import.trust_warning": "Import only files that you have created yourself or whose source you fully trust. Imported data is treated like your own journal entries and may contain HTML. DailyTxT makes every effort to filter out dangerous code; however, files from unknown sources may still contain unwanted content.",
     "import.upload_progress": "Upload: {progress}%",
     "installation_help": "You can also install DailyTxT like an app. This is done through the browser settings, but it is not supported by every browser. Currently, no installation has been detected.<br/>\n<ul>\n<li>Android: \"Add to Home screen\"</li>\n<li>Apple: \"Share\" -> \"Add to Home Screen\"</li>\n</ul>",
     "language": "Language",

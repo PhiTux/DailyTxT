@@ -37,7 +37,7 @@
 	import TemplateDropdown from '$lib/TemplateDropdown.svelte';
 	import { insertTemplate, defaultTemplateText } from '$lib/templateStore';
 	import ALookBack from '$lib/ALookBack.svelte';
-	import { marked } from 'marked';
+	import { renderMarkdown, escapeHtml } from '$lib/markdown.js';
 	import { getTranslate, getTolgee } from '@tolgee/svelte';
 	import DemoModeText from '$lib/DemoModeText.svelte';
 	import Map from '$lib/Map.svelte';
@@ -48,17 +48,6 @@
 	axios.interceptors.request.use((config) => {
 		config.withCredentials = true;
 		return config;
-	});
-
-	const renderer = {
-		link(href, title, text) {
-			const link = marked.Renderer.prototype.link.call(this, href, title, text);
-			return link.replace('<a', "<a target='_blank' rel='noreferrer' ");
-		}
-	};
-
-	marked.use({
-		renderer
 	});
 
 	let cancelDownload = new AbortController();
@@ -2064,7 +2053,7 @@
 				</div>
 				<div class="modal-body">
 					<p>
-						{@html $t('modal.deleteFile.body', { file: confirmDelete.filename })}
+						{@html $t('modal.deleteFile.body', { file: escapeHtml(confirmDelete.filename) })}
 					</p>
 				</div>
 				<div class="modal-footer">
@@ -2123,7 +2112,7 @@
 						</button>
 					</div>
 					<div class="text mt-2">
-						{@html marked.parse(history[historySelected]?.text || '')}
+						{@html renderMarkdown(history[historySelected]?.text)}
 					</div>
 				</div>
 				<div class="modal-footer">

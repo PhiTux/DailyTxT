@@ -357,6 +357,7 @@
     "import.password": "匯入資料所使用的密碼",
     "import.processing_file": "正在匯入資料中",
     "import.select_file": "選擇要匯入的檔案",
+    "import.trust_warning": "請僅匯入您自己建立的檔案，或來源完全可信的檔案。匯入的資料會被視為您自己的日記內容，並且可能包含 HTML。DailyTxT 會盡力過濾危險的程式碼，但來自不明來源的檔案仍可能包含不需要的內容。",
     "import.upload_progress": "上傳進度：{progress}%",
     "installation_help": "您可以將 DailyTxT 當作應用程式般安裝到裝置上。這項功能需要透過瀏覽器的選項來操作，但並非所有瀏覽器都支援。目前尚未偵測到此功能有被安裝。<br/>\n<ul>\n<li>Android 系統：選擇「新增到主畫面」</li>\n<li>Apple iOS 系統：點擊「分享」 -> 「加入主畫面」</li>\n</ul>",
     "language": "語言 (Language)",

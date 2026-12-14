@@ -357,6 +357,7 @@
     "import.password": "导入数据时使用的密码",
     "import.processing_file": "正在导入数据中",
     "import.select_file": "选择要导入的文件",
+    "import.trust_warning": "请仅导入你自己创建的文件，或来源完全可信的文件。导入的数据将被视为你自己的日记条目，且可能包含 HTML 内容。DailyTxT 会尽力过滤掉危险代码，但来自未知来源的文件仍可能包含不需要的内容。",
     "import.upload_progress": "上传进度：{progress}%",
     "installation_help": "你可以将 DailyTxT 像应用程序一样安装到设备上。这需要通过浏览器的相关菜单进行操作，但并非所有浏览器都支持。当前尚未检测到此功能被安装。<br/>\n<ul>\n<li>Android 系统：点击“添加到主屏幕”</li>\n<li>Apple iOS 系统：点击“分享” -> “添加到主屏幕”</li>\n</ul>",
     "language": "语言 (Language)",

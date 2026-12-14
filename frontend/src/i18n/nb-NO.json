@@ -357,6 +357,7 @@
     "import.password": "Passord for importdata",
     "import.processing_file": "Importerer data",
     "import.select_file": "Velg importfil",
+    "import.trust_warning": "Importer kun filer som du har laget selv, eller som kommer fra en kilde du stoler fullt og helt på. Importerte data behandles på samme måte som dine egne dagbokoppføringer og kan inneholde HTML. DailyTxT gjør sitt beste for å filtrere bort farlig kode, men filer fra ukjente kilder kan likevel inneholde uønsket innhold.",
     "import.upload_progress": "Opplasting: {progress}%",
     "installation_help": "Du kan også installere DailyTxT som en app via nettleseren, men ikke alle nettlesere støtter dette.<br/>\n<ul>\n<li>Android: «Legg til på startskjermen»</li>\n<li>Apple: «Del» → «Legg til på Hjem-skjerm»</li>\n</ul>",
     "language": "Språk",

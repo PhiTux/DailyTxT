@@ -1,16 +1,11 @@
 <script>
-	import { marked } from 'marked';
+	import { renderMarkdown } from './markdown.js';
 	import { selectedDate } from './calendarStore';
 	import { getTranslate, getTolgee } from '@tolgee/svelte';
 	import { onMount } from 'svelte';
 
 	const { t } = getTranslate();
 	const tolgee = getTolgee(['language']);
-
-	marked.use({
-		breaks: true,
-		gfm: true
-	});
 
 	let { log } = $props();
 
@@ -50,7 +45,7 @@
 			<div><em><b>{log?.years_old}</b> {$t('aLookBack.Year_one_letter')}</em></div>
 		</div>
 		<div class="html-preview p-1">
-			{@html marked.parse(log?.text)}
+			{@html renderMarkdown(log?.text)}
 		</div>
 	</div>
 </button>
@@ -81,7 +76,7 @@
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
 			<div class="modal-body">
-				{@html marked.parse(log?.text)}
+				{@html renderMarkdown(log?.text)}
 			</div>
 			<div class="modal-footer">
 				<button onclick={goToDate} class="btn btn-primary">

@@ -357,6 +357,7 @@
     "import.password": "Wachtwoord van importgegevens",
     "import.processing_file": "Gegevens importeren",
     "import.select_file": "Selecteer importbestand",
+    "import.trust_warning": "Importeer alleen bestanden die u zelf hebt gemaakt of waarvan u de herkomst volledig vertrouwt. Geïmporteerde gegevens worden behandeld als uw eigen dagboeknotities en kunnen HTML bevatten. DailyTxT doet zijn best om gevaarlijke code eruit te filteren, maar bestanden uit onbekende bronnen kunnen toch ongewenste inhoud bevatten.",
     "import.upload_progress": "Uploaden: {progress}%",
     "installation_help": "U kunt DailyTxT ook installeren als een app. Dit gebeurt via de browserinstellingen, maar wordt niet door elke browser ondersteund. Momenteel is geen installatie gedetecteerd.<br/>\n<ul>\n<li>Android: \"Toevoegen aan startscherm\"</li>\n<li>Apple: \"Deel\" -> \"Zet op beginscherm\"</li>\n</ul>",
     "language": "Taal",

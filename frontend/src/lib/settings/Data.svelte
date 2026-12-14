@@ -160,6 +160,7 @@ https://dailytxt.mydomain.tld/api/logs/backupUser
 			bind:checked={exportImagesInHTML}
 		/>
 		<label class="form-check-label" for="exportImagesInHTML">
+			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 			{@html $t('settings.export.show_images_description')}
 		</label>
 	</div>
@@ -204,6 +205,7 @@ https://dailytxt.mydomain.tld/api/logs/backupUser
 	</div>
 
 	<div class="form-text">
+		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 		{@html $t('settings.export.help_text')}
 	</div>
 	<button
@@ -439,6 +441,7 @@ https://dailytxt.mydomain.tld/api/logs/backupUser
 				<div class="accordion-body">
 					<p style="text-decoration: underline">Example:</p>
 
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 					<pre><code class="text-danger-emphasis">{@html curlCommand}</code></pre>
 
 					// Note: Empty startDate and endDate will backup all data.<br />
@@ -452,7 +455,12 @@ https://dailytxt.mydomain.tld/api/logs/backupUser
 <div>
 	<h5><Fa icon={faUpload}></Fa> {$t('settings.import')}</h5>
 
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 	{@html $t('settings.import.description')}
+
+	<div class="alert alert-warning mt-3 mb-0" role="alert">
+		⚠️ {$t('settings.import.trust_warning')}
+	</div>
 
 	<div class="mt-3 mb-3">
 		<label for="importFile" class="form-label"><h6>{$t('settings.import.select_file')}</h6></label>
@@ -461,7 +469,8 @@ https://dailytxt.mydomain.tld/api/logs/backupUser
 
 	<h6>{$t('settings.backup.encryption')}</h6>
 	<div class="form-text">
-		{$t('settings.import.encryption_description')}
+		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+		{@html $t('settings.import.encryption_description')}
 	</div>
 
 	<div class="form-check">
@@ -579,6 +588,7 @@ https://dailytxt.mydomain.tld/api/logs/backupUser
 	{#if showImportSuccess}
 		<div class="pt-2" transition:slide>
 			<div class="alert alert-success" role="alert">
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 				{@html $t('settings.import.import_success')}
 			</div>
 		</div>

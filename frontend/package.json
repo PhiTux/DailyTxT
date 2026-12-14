@@ -44,6 +44,7 @@
 		"@tolgee/svelte": "^6.2.7",
 		"axios": "^1.13.5",
 		"bootstrap": "^5.3.8",
+		"dompurify": "^3.5.1",
 		"emoji-mart": "^5.6.0",
 		"heic-to": "^1.6.7",
 		"leaflet": "^1.9.4",

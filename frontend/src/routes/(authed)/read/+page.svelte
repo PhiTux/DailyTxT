@@ -5,7 +5,7 @@
 	import DatepickerLogic from '$lib/DatepickerLogic.svelte';
 	import Sidenav from '$lib/Sidenav.svelte';
 	import { onMount } from 'svelte';
-	import { marked } from 'marked';
+	import { renderMarkdown } from '$lib/markdown.js';
 	import Tag from '$lib/Tag.svelte';
 	import { tags, tagsLoaded } from '$lib/tagStore.js';
 	import FileList from '$lib/FileList.svelte';
@@ -24,19 +24,6 @@
 	axios.interceptors.request.use((config) => {
 		config.withCredentials = true;
 		return config;
-	});
-
-	const renderer = {
-		link(href, title, text) {
-			const link = marked.Renderer.prototype.link.call(this, href, title, text);
-			return link.replace('<a', "<a target='_blank' rel='noreferrer' ");
-		}
-	};
-
-	marked.use({
-		renderer: renderer,
-		breaks: true,
-		gfm: true
 	});
 
 	let logs = $state([]);
@@ -546,7 +533,7 @@
 								{#if log.text && log.text !== ''}
 									<div class="text">
 										<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-										{@html marked.parse(log.text)}
+										{@html renderMarkdown(log.text)}
 									</div>
 								{/if}
 								{#if log.tags?.length > 0}

@@ -357,6 +357,7 @@
     "import.password": "Heslo importovaných dat",
     "import.processing_file": "Data se importují",
     "import.select_file": "Vybrat soubor pro import",
+    "import.trust_warning": "Importuj pouze soubory, které jsi vytvořil sám, nebo jejichž původu plně důvěřuješ. Importovaná data jsou zpracovávána stejně jako tvé vlastní záznamy v deníku a mohou obsahovat HTML. DailyTxT se snaží odfiltrovat nebezpečný kód, nicméně soubory z neznámých zdrojů mohou obsahovat nežádoucí obsah.",
     "import.upload_progress": "Nahrávání: {progress}%",
     "installation_help": "Můžeš si také nainstalovat DailyTxT jako aplikaci. To se provádí přes nastavení prohlížeče, ale není to podporováno každým prohlížečem. Aktuálně nebyla detekována žádná instalace.<br/>\n<ul>\n<li>Android: \"Přidat na domovskou obrazovku\"</li>\n<li>Apple: \"Sdílet\" -> \"Přidat na domovskou obrazovku\"</li>\n</ul>",
     "language": "Jazyk",

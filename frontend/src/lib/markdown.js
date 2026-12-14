@@ -1,0 +1,46 @@
+import { Marked } from 'marked';
+import DOMPurify from 'dompurify';
+
+// Own Marked instance, so the configuration does not depend on which
+// component happened to call the global `marked.use()` first.
+const md = new Marked({
+	breaks: true,
+	gfm: true
+});
+
+// Open every link (markdown or raw HTML) in a new tab without leaking the referrer.
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+	if (node.tagName === 'A' && node.hasAttribute('href')) {
+		node.setAttribute('target', '_blank');
+		node.setAttribute('rel', 'noopener noreferrer');
+	}
+});
+
+/**
+ * Renders user-written markdown (which may contain HTML) to sanitized HTML.
+ * Formatting HTML (e.g. <u>, <mark>, <details>, tables, images, inline styles) is kept,
+ * while anything that can execute code (scripts, event handlers, javascript: URLs,
+ * iframes, objects, ...) is removed. Logs may come from imported files of unknown
+ * origin, so the output must always be sanitized before it is passed to {@html}.
+ * @param {string | undefined | null} text
+ * @returns {string}
+ */
+export function renderMarkdown(text) {
+	if (!text) return '';
+	return DOMPurify.sanitize(md.parse(text, { async: false }));
+}
+
+/**
+ * Escapes a plain string so it can safely be interpolated into HTML
+ * (e.g. as a parameter of a translation rendered with {@html}).
+ * @param {string | undefined | null} str
+ * @returns {string}
+ */
+export function escapeHtml(str) {
+	return String(str ?? '')
+		.replaceAll('&', '&amp;')
+		.replaceAll('<', '&lt;')
+		.replaceAll('>', '&gt;')
+		.replaceAll('"', '&quot;')
+		.replaceAll("'", '&#39;');
+}

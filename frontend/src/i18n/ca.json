@@ -357,6 +357,7 @@
     "import.password": "Contrasenya de les dades d'importació",
     "import.processing_file": "Importa dades",
     "import.select_file": "Selecciona fitxer d'importació",
+    "import.trust_warning": "Només importa fitxers que hagis creat tu mateix o de fonts de les quals confis completament. Les dades importades es tracten de la mateixa manera que les teves pròpies entrades de diari i poden contenir HTML. DailyTxT s'esforça per filtrar codi perillós; tanmateix, els fitxers de fonts desconegudes encara poden contenir contingut no desitjat.",
     "import.upload_progress": "Puja: {progress}%",
     "installation_help": "També pots instal·lar DailyTxT com una app. S'és a través de la configuració del navegador, però no tots els navegadors ho suporten. Actualment no s'ha detectat instal·lació.<br/>\n<ul>\n<li>Android: \"Afegeix a la pantalla d'inici\"</li>\n<li>Apple: \"Comparteix\" -> \"Afegeix a la pantalla d'inici\"</li>\n</ul>",
     "language": "Idioma",

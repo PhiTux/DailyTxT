@@ -4,7 +4,7 @@
 	import { API_URL } from '$lib/APIurl.js';
 	import { getTranslate } from '@tolgee/svelte';
 	import { onDestroy, onMount } from 'svelte';
-	import { marked } from 'marked';
+	import { renderMarkdown } from '$lib/markdown.js';
 	import Tag from '$lib/Tag.svelte';
 	import { tags } from '$lib/tagStore.js';
 	import { selectedDate, cal } from '$lib/calendarStore';
@@ -13,18 +13,6 @@
 	import { resolve } from '$app/paths';
 
 	const { t } = getTranslate();
-
-	const renderer = {
-		link(href, title, text) {
-			const link = marked.Renderer.prototype.link.call(this, href, title, text);
-			return link.replace('<a', "<a target='_blank' rel='noreferrer' ");
-		}
-	};
-	marked.use({
-		renderer: renderer,
-		breaks: true,
-		gfm: true
-	});
 
 	let {
 		open = $bindable(false),
@@ -154,7 +142,7 @@
 					<div class="preview-text">
 						{#if dayLog.text}
 							<!-- eslint-disable-next-line svelte/no-at-html-tags-->
-							{@html marked.parse(dayLog.text)}
+							{@html renderMarkdown(dayLog.text)}
 						{:else}
 							<em>{$t('log.no_entry')}</em>
 						{/if}

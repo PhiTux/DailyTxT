@@ -3,6 +3,7 @@
 	import { faTrash, faPlus, faSquarePlus } from '@fortawesome/free-solid-svg-icons';
 	import { Fa } from 'svelte-fa';
 	import { templates } from '$lib/templateStore';
+	import { escapeHtml } from '$lib/markdown.js';
 
 	import { getTranslate } from '@tolgee/svelte';
 	const { t } = getTranslate();
@@ -81,7 +82,7 @@
 						<span>
 							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 							{@html $t('settings.templates.delete_confirmation', {
-								template: $templates[selectedTemplate]?.name
+								template: escapeHtml($templates[selectedTemplate]?.name)
 							})}
 						</span>
 						<button
