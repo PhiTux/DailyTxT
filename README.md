@@ -167,6 +167,12 @@ The old version 1 has been moved to the [v1 branch](https://github.com/PhiTux/Da
 
 
 ---
+
+#### 2.7.3-testing.1 (2026-12-14)
+```
+- Closed a potential XSS vulnerability
+```
+
 ### 2.7.2 (2026-11-23)
 ```
 - Changed cookie to same-site=strict to prevent CSRF attacks
