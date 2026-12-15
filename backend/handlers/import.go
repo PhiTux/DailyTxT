@@ -179,6 +179,11 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 		} else {
 			// Check backup codes
 			if codes, ok := userMap["backup_codes"].([]any); ok {
+				// Never check more codes than the app generates, to limit the
+				// CPU cost an uploaded (attacker-controlled) backup can cause
+				if len(codes) > utils.MaxBackupCodes {
+					codes = codes[:utils.MaxBackupCodes]
+				}
 				for _, c := range codes {
 					codeMap, ok := c.(map[string]any)
 					if !ok {

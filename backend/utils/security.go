@@ -124,6 +124,25 @@ func HashPassword(password string) (string, error) {
 	return encodedHash, nil
 }
 
+// Upper/lower bounds for Argon2 parameters accepted when verifying a hash.
+// Hashes may come from untrusted sources (e.g. an imported backup), so the
+// cost parameters must never be used unchecked: an attacker could otherwise
+// request e.g. m=4294967295 (4 TiB) and crash the process with an OOM.
+const (
+	argon2MaxMemoryCost = 64 * 1024 // KiB, matches getArgon2Configuration()
+	argon2MinTimeCost   = 1
+	argon2MaxTimeCost   = 10
+	argon2MinThreads    = 1
+	argon2MaxThreads    = 255 // threads are set to runtime.NumCPU() on creation
+	argon2MinKeyLength  = 16
+	argon2MaxKeyLength  = 64
+	argon2MinSaltLength = 8
+	argon2MaxSaltLength = 64
+)
+
+// MaxBackupCodes is the number of backup codes generated per user
+const MaxBackupCodes = 6
+
 func parseArgon2Hash(encodedHash string) (*Argon2Configuration, error) {
 	components := strings.Split(encodedHash, "$")
 	if len(components) != 6 {
@@ -131,23 +150,46 @@ func parseArgon2Hash(encodedHash string) (*Argon2Configuration, error) {
 	}
 
 	// Validate algorithm identifier
-	if !strings.HasPrefix(components[1], "argon2id") {
+	if components[1] != "argon2id" {
 		return nil, fmt.Errorf("unsupported algorithm variant")
 	}
 
-	// Extract version information
+	// Extract and validate version information
 	var version int
-	fmt.Sscanf(components[2], "v=%d", &version)
+	if _, err := fmt.Sscanf(components[2], "v=%d", &version); err != nil || version != argon2.Version {
+		return nil, fmt.Errorf("unsupported argon2 version")
+	}
 
-	// Parse configuration parameters
-	config := &Argon2Configuration{}
-	fmt.Sscanf(components[3], "m=%d,t=%d,p=%d",
-		&config.MemoryCost, &config.TimeCost, &config.Threads)
+	// Parse configuration parameters (into wide types first to detect overflow)
+	var memoryCost, timeCost, threads uint64
+	if _, err := fmt.Sscanf(components[3], "m=%d,t=%d,p=%d", &memoryCost, &timeCost, &threads); err != nil {
+		return nil, fmt.Errorf("invalid argon2 parameters: %w", err)
+	}
+
+	// Enforce strict bounds on the cost parameters
+	if threads < argon2MinThreads || threads > argon2MaxThreads {
+		return nil, fmt.Errorf("argon2 parallelism out of range")
+	}
+	if timeCost < argon2MinTimeCost || timeCost > argon2MaxTimeCost {
+		return nil, fmt.Errorf("argon2 time cost out of range")
+	}
+	if memoryCost < 8*threads || memoryCost > argon2MaxMemoryCost {
+		return nil, fmt.Errorf("argon2 memory cost out of range")
+	}
+
+	config := &Argon2Configuration{
+		MemoryCost: uint32(memoryCost),
+		TimeCost:   uint32(timeCost),
+		Threads:    uint8(threads),
+	}
 
 	// Decode salt component
 	salt, err := base64.RawStdEncoding.DecodeString(components[4])
 	if err != nil {
 		return nil, fmt.Errorf("salt decoding failed: %w", err)
+	}
+	if len(salt) < argon2MinSaltLength || len(salt) > argon2MaxSaltLength {
+		return nil, fmt.Errorf("argon2 salt length out of range")
 	}
 	config.Salt = salt
 
@@ -155,6 +197,9 @@ func parseArgon2Hash(encodedHash string) (*Argon2Configuration, error) {
 	hash, err := base64.RawStdEncoding.DecodeString(components[5])
 	if err != nil {
 		return nil, fmt.Errorf("hash decoding failed: %w", err)
+	}
+	if len(hash) < argon2MinKeyLength || len(hash) > argon2MaxKeyLength {
+		return nil, fmt.Errorf("argon2 key length out of range")
 	}
 	config.HashRaw = hash
 	config.KeyLength = uint32(len(hash))
@@ -515,9 +560,9 @@ func CreatePasswordString() string {
 // GenerateBackupCodes generates 6 backup codes for a user
 // With those backup-codes, the derived key gets encrypted
 func GenerateBackupCodes(derived_key string) ([]string, []map[string]any, error) {
-	backupCodes := make([]string, 6)
-	codeData := make([]map[string]any, 6)
-	for i := range 6 {
+	backupCodes := make([]string, MaxBackupCodes)
+	codeData := make([]map[string]any, MaxBackupCodes)
+	for i := range MaxBackupCodes {
 		// Initialize the map for this index
 		codeData[i] = make(map[string]any)
 
