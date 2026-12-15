@@ -168,7 +168,7 @@ The old version 1 has been moved to the [v1 branch](https://github.com/PhiTux/Da
 
 ---
 
-#### 2.7.3-testing.2 (2026-12-15)
+### 2.7.3 (2026-12-15)
 ```
 - Fixed a potential XSS vulnerability
 - Fixed a bug, where a manipulated zip-Import could kill the backend
