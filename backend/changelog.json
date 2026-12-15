@@ -1,4 +1,11 @@
 {
+  "2.7.3": {
+    "date": "2026-12-15",
+    "changes": [
+      "🐞 Bugfix: Potential XSS vulnerability",
+      "🐞 Bugfix: A manipulated zip-import could lead to a crash of the backend"
+    ]
+  },
   "2.7.2": {
     "date": "2026-11-23",
     "changes": [
