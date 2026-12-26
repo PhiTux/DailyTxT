@@ -31,6 +31,22 @@ export function renderMarkdown(text) {
 }
 
 /**
+ * Sanitizes a search result snippet. The backend already escapes the user content and
+ * only adds <b>/<em> itself, so nothing else (and no attributes) is allowed here.
+ * @param {string | undefined | null} snippet
+ * @returns {string}
+ */
+export function sanitizeSearchSnippet(snippet) {
+	if (!snippet) return '';
+	return DOMPurify.sanitize(snippet, {
+		ALLOWED_TAGS: ['b', 'em'],
+		ALLOWED_ATTR: [],
+		ALLOW_DATA_ATTR: false,
+		ALLOW_ARIA_ATTR: false
+	});
+}
+
+/**
  * Escapes a plain string so it can safely be interpolated into HTML
  * (e.g. as a parameter of a translation rendered with {@html}).
  * @param {string | undefined | null} str

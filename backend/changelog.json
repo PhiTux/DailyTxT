@@ -1,4 +1,10 @@
 {
+  "2.7.4": {
+    "date": "2026-12-26",
+    "changes": [
+      "🐞 Bugfix: Fixed potential XSS vulnerabilites in search and export"
+    ]
+  },
   "2.7.3": {
     "date": "2026-12-15",
     "changes": [

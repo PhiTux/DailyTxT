@@ -8,6 +8,7 @@
 	import { onMount } from 'svelte';
 	import * as bootstrap from 'bootstrap';
 	import Tag from './Tag.svelte';
+	import { sanitizeSearchSnippet } from '$lib/markdown.js';
 	import { isAuthenticated, offcanvasIsOpen, sameDate } from '$lib/helpers.js';
 	import { API_URL } from '$lib/APIurl.js';
 	import axios from 'axios';
@@ -405,7 +406,7 @@
 							</div>
 							<div class="text">
 								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-								{@html result.text}
+								{@html sanitizeSearchSnippet(result.text)}
 							</div>
 						</div>
 					</button>

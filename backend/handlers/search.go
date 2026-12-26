@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -9,6 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/phitux/dailytxt/backend/utils"
 )
@@ -125,7 +128,7 @@ func SearchTag(w http.ResponseWriter, r *http.Request) {
 					"year":  yearInt,
 					"month": monthInt,
 					"day":   int(dayNum),
-					"text":  context,
+					"text":  html.EscapeString(context),
 				})
 			}
 		}
@@ -137,11 +140,11 @@ func SearchTag(w http.ResponseWriter, r *http.Request) {
 
 // Helper functions for search
 func getStartIndex(text string, index int) int {
-	if index == 0 {
-		return 0
-	}
-
 	for i := 0; i < 3; i++ {
+		// Also reached inside the loop, if the text starts with a space
+		if index == 0 {
+			return 0
+		}
 		startIndex := strings.LastIndex(text[:index-1], " ")
 		index = startIndex
 		if startIndex == -1 {
@@ -168,16 +171,46 @@ func getEndIndex(text string, index int) int {
 	return index
 }
 
+// indexFold returns the byte range of the first case-insensitive match in text, or -1, -1.
+// Lowercasing can change the byte length of characters (e.g. "İ" or "ẞ"), so positions
+// in the lowercased text must be mapped back to the original text.
+func indexFold(text, searchString string) (int, int) {
+	lowerSearch := strings.ToLower(searchString)
+	lowerStart := strings.Index(strings.ToLower(text), lowerSearch)
+	if lowerStart == -1 {
+		return -1, -1
+	}
+	lowerEnd := lowerStart + len(lowerSearch)
+
+	start, end := len(text), len(text)
+	lowerPos := 0
+	for i, char := range text {
+		if lowerPos == lowerStart {
+			start = i
+		}
+		if lowerPos == lowerEnd {
+			end = i
+			break
+		}
+		lowerPos += utf8.RuneLen(unicode.ToLower(char))
+	}
+	return start, end
+}
+
+// getContext returns the surroundings of the match as HTML, with the match wrapped in <b>.
+// The log text is untrusted (e.g. imported backups) and must be escaped, because the
+// frontend renders the result as HTML.
 func getContext(text, searchString string, exact bool) string {
 	// Replace whitespace with non-breaking space
 	re := regexp.MustCompile(`\s+`)
 	text = re.ReplaceAllString(text, " ")
 
-	var pos int
+	var pos, matchEnd int
 	if exact {
 		pos = strings.Index(text, searchString)
+		matchEnd = pos + len(searchString)
 	} else {
-		pos = strings.Index(strings.ToLower(text), strings.ToLower(searchString))
+		pos, matchEnd = indexFold(text, searchString)
 	}
 
 	if pos == -1 {
@@ -185,8 +218,10 @@ func getContext(text, searchString string, exact bool) string {
 	}
 
 	start := getStartIndex(text, pos)
-	end := getEndIndex(text, pos+len(searchString)-1)
-	return text[start:pos] + "<b>" + text[pos:pos+len(searchString)] + "</b>" + text[pos+len(searchString):end]
+	end := getEndIndex(text, matchEnd-1)
+	return html.EscapeString(text[start:pos]) +
+		"<b>" + html.EscapeString(text[pos:matchEnd]) + "</b>" +
+		html.EscapeString(text[matchEnd:end])
 }
 
 // Search handles searching logs for text
@@ -300,7 +335,7 @@ func Search(w http.ResponseWriter, r *http.Request) {
 					}
 
 					// Apply search logic
-					if strings.HasPrefix(searchString, "\"") && strings.HasSuffix(searchString, "\"") {
+					if len(searchString) >= 2 && strings.HasPrefix(searchString, "\"") && strings.HasSuffix(searchString, "\"") {
 						// Exact match
 						searchTerm := searchString[1 : len(searchString)-1]
 						if strings.Contains(decryptedText, searchTerm) {
@@ -357,7 +392,7 @@ func Search(w http.ResponseWriter, r *http.Request) {
 							}
 
 							if strings.Contains(strings.ToLower(decryptedFilename), strings.ToLower(searchString)) {
-								context := "📎 " + decryptedFilename
+								context := "📎 " + html.EscapeString(decryptedFilename)
 								addResult(context)
 								break
 							}
@@ -380,7 +415,7 @@ func Search(w http.ResponseWriter, r *http.Request) {
 							}
 
 							if strings.Contains(strings.ToLower(decryptedPinText), strings.ToLower(searchString)) {
-								context := "📍 " + decryptedPinText
+								context := "📍 " + html.EscapeString(decryptedPinText)
 								addResult(context)
 								break
 							}

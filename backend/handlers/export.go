@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +18,8 @@ import (
 	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/html"
 	"github.com/gomarkdown/markdown/parser"
+	"github.com/microcosm-cc/bluemonday"
+	"github.com/microcosm-cc/bluemonday/css"
 	"github.com/phitux/dailytxt/backend/utils"
 )
 
@@ -868,10 +871,10 @@ func generateHTML(entries []LogEntry, userID int, derivedKey string, includeTags
 
 	// Header
 	html.WriteString(fmt.Sprintf(`    <div class="header">
-        <h1>%s</h1>`, translations.UiElements.ExportTitle))
-	html.WriteString(fmt.Sprintf(`        <p>%s: %s</p>`, translations.UiElements.User, utils.GetUsernameByID(userID)))
-	html.WriteString(fmt.Sprintf(`        <p>%s: %s</p>`, translations.UiElements.ExportedOn, time.Now().Format(translations.UiElements.ExportedOnFormat)))
-	html.WriteString(fmt.Sprintf(`        <p>%s: %d</p>`, translations.UiElements.EntriesCount, len(entries)))
+        <h1>%s</h1>`, htmlpkg.EscapeString(translations.UiElements.ExportTitle)))
+	html.WriteString(fmt.Sprintf(`        <p>%s: %s</p>`, htmlpkg.EscapeString(translations.UiElements.User), htmlpkg.EscapeString(utils.GetUsernameByID(userID))))
+	html.WriteString(fmt.Sprintf(`        <p>%s: %s</p>`, htmlpkg.EscapeString(translations.UiElements.ExportedOn), htmlpkg.EscapeString(time.Now().Format(translations.UiElements.ExportedOnFormat))))
+	html.WriteString(fmt.Sprintf(`        <p>%s: %d</p>`, htmlpkg.EscapeString(translations.UiElements.EntriesCount), len(entries)))
 	html.WriteString(`    </div>
 `)
 
@@ -918,14 +921,14 @@ func generateHTML(entries []LogEntry, userID int, derivedKey string, includeTags
 				html.WriteString(fmt.Sprintf(`            <div class="entry-images">
                 <h4>%s</h4>
                 <div class="image-gallery">
-`, translations.UiElements.Images))
+`, htmlpkg.EscapeString(translations.UiElements.Images)))
 				for _, imageFile := range imageFiles {
 					imagePath := fmt.Sprintf("files/%d-%02d-%02d/%s", entry.Year, entry.Month, entry.Day, imageFile)
 					html.WriteString(fmt.Sprintf(`                    <div class="image-item">
-                        <img src="%s" data-path="%s" alt="%s" loading="lazy" onclick="openLightbox('%s')">
+                        <img src="%s" data-path="%s" alt="%s" loading="lazy" onclick="openLightbox(this.dataset.path)">
                         <div class="image-filename">%s</div>
                     </div>
-`, htmlpkg.EscapeString(imagePath), htmlpkg.EscapeString(imagePath), htmlpkg.EscapeString(imageFile), htmlpkg.EscapeString(imagePath), htmlpkg.EscapeString(imageFile)))
+`, htmlpkg.EscapeString(imagePath), htmlpkg.EscapeString(imagePath), htmlpkg.EscapeString(imageFile), htmlpkg.EscapeString(imageFile)))
 				}
 				html.WriteString(`                </div>
             </div>
@@ -938,7 +941,7 @@ func generateHTML(entries []LogEntry, userID int, derivedKey string, includeTags
 			html.WriteString(fmt.Sprintf(`            <div class="entry-tags">
                 <h4>%s</h4>
                 <div class="tags">
-`, translations.UiElements.Tags))
+`, htmlpkg.EscapeString(translations.UiElements.Tags)))
 			for _, tagID := range entry.Tags {
 				if tag, exists := tagMap[tagID]; exists {
 					// Use decrypted tag information
@@ -964,7 +967,7 @@ func generateHTML(entries []LogEntry, userID int, derivedKey string, includeTags
 			html.WriteString(fmt.Sprintf(`            <div class="entry-files">
                 <h4>%s</h4>
                 <ul class="file-list">
-`, translations.UiElements.Files))
+`, htmlpkg.EscapeString(translations.UiElements.Files)))
 			for _, file := range entry.Files {
 				filePath := fmt.Sprintf("files/%d-%02d-%02d/%s", entry.Year, entry.Month, entry.Day, file)
 				html.WriteString(fmt.Sprintf(`                    <li><a href="%s" target="_blank">%s</a></li>
@@ -1167,7 +1170,46 @@ func generateUniqueFilename(usedFilenames map[string]bool, originalFilename stri
 	}
 }
 
-// renderMarkdownToHTML converts markdown to HTML using gomarkdown library
+// exportPolicy sanitizes the rendered log text of the HTML export.
+var exportPolicy = newExportPolicy()
+
+// newExportPolicy keeps formatting HTML, similar to renderMarkdown() in the frontend, but
+// removes everything that can execute code. Log text is untrusted (e.g. imported backups).
+func newExportPolicy() *bluemonday.Policy {
+	p := bluemonday.UGCPolicy()
+	p.AllowElements("kbd", "big", "center", "address")
+	p.AllowDataURIImages()
+	p.AllowURLSchemes("tel")
+
+	p.AllowAttrs("align").Matching(regexp.MustCompile(`(?i)^(left|right|center|justify)$`)).
+		OnElements("p", "div", "h1", "h2", "h3", "h4", "h5", "h6")
+	p.AllowAttrs("color").Matching(regexp.MustCompile(`(?i)^(#[0-9a-f]{3,8}|[a-z]+)$`)).OnElements("font")
+	p.AllowAttrs("size").Matching(regexp.MustCompile(`^[+-]?[0-9]$`)).OnElements("font")
+	p.AllowAttrs("src", "controls").OnElements("audio", "video")
+
+	// No other classes, and no "/" or "." in the language: Prism's autoloader builds
+	// the URL of the script it loads from the language name.
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^language-[\w+#-]+$`)).OnElements("code")
+
+	// Only plain formatting. All handlers reject url().
+	for _, property := range []string{
+		"color", "font-family", "font-size", "font-style", "font-weight", "line-height",
+		"text-align", "text-decoration", "vertical-align", "width", "height", "max-width",
+		"margin", "padding", "border", "border-radius",
+	} {
+		p.AllowStyles(property).MatchingHandler(css.GetDefaultHandler(property)).Globally()
+	}
+	p.AllowStyles("background", "background-color").MatchingHandler(css.ColorHandler).Globally()
+
+	// Links open in a new tab without leaking the referrer
+	p.RequireNoFollowOnLinks(false)
+	p.RequireNoReferrerOnFullyQualifiedLinks(true)
+	p.AddTargetBlankToFullyQualifiedLinks(true)
+
+	return p
+}
+
+// renderMarkdownToHTML converts markdown to sanitized HTML using gomarkdown library
 func renderMarkdownToHTML(text string, extendedFormatting bool) string {
 	// Create parser with extensions including hard line breaks
 	extensions := parser.CommonExtensions | parser.AutoHeadingIDs | parser.NoEmptyLineBeforeBlock | parser.HardLineBreak
@@ -1189,13 +1231,14 @@ func renderMarkdownToHTML(text string, extendedFormatting bool) string {
 		Flags: htmlFlags,
 		RenderNodeHook: func(w io.Writer, node ast.Node, entering bool) (ast.WalkStatus, bool) {
 			if codeBlock, ok := node.(*ast.CodeBlock); ok && entering {
-				lang := string(codeBlock.Info)
-				if lang == "" {
-					lang = "none"
+				// Only the first word of the info string is the language
+				lang := "none"
+				if fields := strings.Fields(string(codeBlock.Info)); len(fields) > 0 {
+					lang = fields[0]
 				}
 
 				// Write opening tag with Prism.js class
-				fmt.Fprintf(w, `<pre><code class="language-%s">`, lang)
+				fmt.Fprintf(w, `<pre><code class="language-%s">`, htmlpkg.EscapeString(lang))
 
 				// Write escaped content
 				content := string(codeBlock.Literal)
@@ -1214,5 +1257,5 @@ func renderMarkdownToHTML(text string, extendedFormatting bool) string {
 	md := []byte(text)
 	htmlBytes := markdown.ToHTML(md, p, renderer)
 
-	return string(htmlBytes)
+	return string(exportPolicy.SanitizeBytes(htmlBytes))
 }
