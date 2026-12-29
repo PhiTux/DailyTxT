@@ -20,9 +20,6 @@ import (
 
 // ImportData handles the import of user data
 func ImportData(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// 1. Auth check
 	val := r.Context().Value(utils.UserIDKey)
 	if val == nil {
@@ -266,6 +263,10 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error getting encryption key", http.StatusInternalServerError)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// 5. Process Tags
 

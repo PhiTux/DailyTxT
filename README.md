@@ -167,11 +167,20 @@ The old version 1 has been moved to the [v1 branch](https://github.com/PhiTux/Da
 
 
 ---
+
+#### 2.7.5-testing.1 (2026-12-29)
+```
+- Fixed a racecondition when changing passwords
+- Fixed the same problem when changing usernames
+- Login-cookies of deleted accounts are now rejected and removed from the browser
+- Users no longer block each other when saving (e.g. during a large import)
+```
+
+
 ### 2.7.4 (2026-12-26)
 ```
 - Fixed potential XSS vulnerabilites in search and export
 ```
-
 
 ### 2.7.3 (2026-12-15)
 ```

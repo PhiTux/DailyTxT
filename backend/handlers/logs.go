@@ -32,9 +32,6 @@ type AddPinRequest struct {
 // AddPin saves a pin for a specific day.
 // Stored encrypted: lat, lon, text. Stored plain: id.
 func AddPin(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -60,6 +57,10 @@ func AddPin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Missing or invalid date", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	content, err := utils.GetMonth(userID, year, month)
 	if err != nil {
@@ -186,9 +187,6 @@ type UpdatePinTextRequest struct {
 
 // UpdatePinText updates the text of an existing pin.
 func UpdatePinText(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -210,6 +208,10 @@ func UpdatePinText(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Missing or invalid pin/date data", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	content, err := utils.GetMonth(userID, req.Year, req.Month)
 	if err != nil {
@@ -324,9 +326,6 @@ type DeletePinRequest struct {
 
 // DeletePin removes an existing pin from a specific day.
 func DeletePin(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -343,6 +342,10 @@ func DeletePin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Missing or invalid pin/date data", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	content, err := utils.GetMonth(userID, req.Year, req.Month)
 	if err != nil {
@@ -451,9 +454,6 @@ type MovePinRequest struct {
 
 // MovePin updates the position of an existing pin.
 func MovePin(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -475,6 +475,10 @@ func MovePin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Missing or invalid pin/date data", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	content, err := utils.GetMonth(userID, req.Year, req.Month)
 	if err != nil {
@@ -590,9 +594,6 @@ func MovePin(w http.ResponseWriter, r *http.Request) {
 
 // SaveLog handles saving a log entry
 func SaveLog(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID and derived key from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -611,6 +612,10 @@ func SaveLog(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get month data
 	content, err := utils.GetMonth(userID, req.Year, req.Month)
@@ -977,9 +982,6 @@ func GetLog(w http.ResponseWriter, r *http.Request) {
 //	  ]
 //	}]
 func GetAllPins(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.RLock()
-	defer utils.LogsMutex.RUnlock()
-
 	// Get user ID and derived key from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -997,6 +999,10 @@ func GetAllPins(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("Error getting encryption key: %v", err), http.StatusInternalServerError)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.RLock()
+	defer userLock.RUnlock()
 
 	years, err := utils.GetYears(userID)
 	if err != nil {
@@ -1215,9 +1221,6 @@ func GetMarkedDays(w http.ResponseWriter, r *http.Request) {
 
 // BookmarkDay handles bookmarking a day
 func BookmarkDay(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -1258,6 +1261,10 @@ func BookmarkDay(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid year parameter", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get month data
 	content, err := utils.GetMonth(userID, year, month)
@@ -1777,9 +1784,6 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 // DeleteDay deletes all data of the specified day
 // Also delete files, that might be uploaded
 func DeleteDay(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -1803,6 +1807,10 @@ func DeleteDay(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid day parameter", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get month data
 	content, err := utils.GetMonth(userID, year, month)

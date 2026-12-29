@@ -51,8 +51,24 @@ func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 		// Validate JWT token
 		claims, err := utils.ValidateToken(cookie.Value)
 		if err != nil {
+			utils.ClearTokenCookie(w)
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			utils.Logger.Printf("Unauthorized access attempt, invalid token: %s %s", r.Method, r.URL.Path)
+			return
+		}
+
+		// The token stays valid until it expires, so check if the account still exists
+		exists, err := utils.UserExists(claims.UserID)
+		if err != nil {
+			// Not the user's fault, so do not log him out
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			utils.Logger.Printf("Error checking if user %d exists: %v", claims.UserID, err)
+			return
+		}
+		if !exists {
+			utils.ClearTokenCookie(w)
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			utils.Logger.Printf("Unauthorized access attempt, user %d does not exist anymore: %s %s", claims.UserID, r.Method, r.URL.Path)
 			return
 		}
 

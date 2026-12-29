@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"net/http"
 	"runtime"
 	"strings"
 	"time"
@@ -51,6 +52,19 @@ func GenerateToken(userID int, username, derivedKey string) (string, error) {
 	}
 
 	return tokenString, nil
+}
+
+// ClearTokenCookie tells the browser to delete the token cookie
+func ClearTokenCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "token",
+		Value:    "",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		Path:     "/",
+		Expires:  time.Unix(0, 0),
+		MaxAge:   -1,
+	})
 }
 
 // ValidateToken validates a JWT token and returns the claims

@@ -19,9 +19,6 @@ type EditTagRequest struct {
 
 // EditTag handles editing a tag
 func EditTag(w http.ResponseWriter, r *http.Request) {
-	utils.TagsMutex.Lock()
-	defer utils.TagsMutex.Unlock()
-
 	// Get user ID and derived key from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -40,6 +37,10 @@ func EditTag(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get tags
 	content, err := utils.GetTags(userID)
@@ -119,11 +120,6 @@ func EditTag(w http.ResponseWriter, r *http.Request) {
 
 // DeleteTag handles deleting a tag
 func DeleteTag(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-	utils.TagsMutex.Lock()
-	defer utils.TagsMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -142,6 +138,10 @@ func DeleteTag(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid id parameter", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get all years and months
 	years, err := utils.GetYears(userID)
@@ -265,9 +265,6 @@ type TagLogRequest struct {
 
 // AddTagToLog handles adding a tag to a log
 func AddTagToLog(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -281,6 +278,10 @@ func AddTagToLog(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get month data
 	content, err := utils.GetMonth(userID, req.Year, req.Month)
@@ -357,9 +358,6 @@ func AddTagToLog(w http.ResponseWriter, r *http.Request) {
 
 // RemoveTagFromLog handles removing a tag from a log
 func RemoveTagFromLog(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -373,6 +371,10 @@ func RemoveTagFromLog(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get month data
 	content, err := utils.GetMonth(userID, req.Year, req.Month)
@@ -535,9 +537,6 @@ type TagRequest struct {
 
 // SaveTags handles saving a new tag
 func SaveTags(w http.ResponseWriter, r *http.Request) {
-	utils.TagsMutex.Lock()
-	defer utils.TagsMutex.Unlock()
-
 	// Get user ID and derived key from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -556,6 +555,10 @@ func SaveTags(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get tags
 	content, err := utils.GetTags(userID)

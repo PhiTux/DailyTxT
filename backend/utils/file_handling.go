@@ -17,15 +17,31 @@ import (
 
 // Mutexes for file operations
 var (
-	UsersFileMutex    sync.RWMutex // For users.json
+	UsersFileMutex    sync.RWMutex // For read-modify-write cycles on users.json (shared by all users)
 	UserSettingsMutex sync.RWMutex // For user settings
-	LogsMutex         sync.RWMutex // For log files
-	TagsMutex         sync.RWMutex // For tags.json
-	TemplatesMutex    sync.RWMutex // For templates.json
+
+	// usersIOMutex only guards a single read or write of users.json, so that nobody reads a
+	// half-written file. It is private to GetUsers/WriteUsers and can be taken while
+	// UsersFileMutex is held.
+	usersIOMutex sync.RWMutex
+
+	// userDataLocks holds one lock per user (int -> *sync.RWMutex)
+	userDataLocks sync.Map
 )
+
+// UserDataLock returns the lock for the data of a single user (logs, files, tags and templates).
+// All of it is stored in the user's own directory, so users never have to wait for each other.
+// Take it only once per request (it is not reentrant) and after the request body has been read.
+func UserDataLock(userID int) *sync.RWMutex {
+	lock, _ := userDataLocks.LoadOrStore(userID, &sync.RWMutex{})
+	return lock.(*sync.RWMutex)
+}
 
 // GetUsers retrieves the users from the users.json file
 func GetUsers() (map[string]any, error) {
+	usersIOMutex.RLock()
+	defer usersIOMutex.RUnlock()
+
 	// Try to open the users.json file
 	filePath := filepath.Join(Settings.DataPath, "users.json")
 	file, err := os.Open(filePath)
@@ -55,6 +71,8 @@ func GetUsers() (map[string]any, error) {
 
 // WriteUsers writes the users to the users.json file
 func WriteUsers(content map[string]any) error {
+	usersIOMutex.Lock()
+	defer usersIOMutex.Unlock()
 
 	// Create the users.json file
 	filePath := filepath.Join(Settings.DataPath, "users.json")
@@ -80,6 +98,27 @@ func WriteUsers(content map[string]any) error {
 	}
 
 	return nil
+}
+
+// UserExists checks if a user with the given ID is (still) stored in users.json
+func UserExists(userID int) (bool, error) {
+	users, err := GetUsers()
+	if err != nil {
+		return false, err
+	}
+
+	usersList, _ := users["users"].([]any)
+	for _, u := range usersList {
+		user, ok := u.(map[string]any)
+		if !ok {
+			continue
+		}
+		if id, ok := user["user_id"].(float64); ok && int(id) == userID {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 // GetMonth retrieves the logs for a specific month

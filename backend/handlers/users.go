@@ -389,15 +389,7 @@ func Register(username string, password string) (bool, error) {
 // Logout handles user logout
 func Logout(w http.ResponseWriter, r *http.Request) {
 	// Delete token cookie
-	http.SetCookie(w, &http.Cookie{
-		Name:     "token",
-		Value:    "",
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Path:     "/",
-		Expires:  time.Unix(0, 0),
-		MaxAge:   -1,
-	})
+	utils.ClearTokenCookie(w)
 
 	// Return success
 	utils.JSONResponse(w, http.StatusOK, map[string]bool{
@@ -707,6 +699,26 @@ type DeleteAccountRequest struct {
 // deleteUserByID deletes a user by their user ID from the system
 // This is a shared function used by both DeleteAccount and admin DeleteUser
 func deleteUserByID(userID int) error {
+	if err := removeUserFromUsersFile(userID); err != nil {
+		return err
+	}
+
+	// Wait for running requests of this user (e.g. an import), so that they do not
+	// recreate the directory. UsersFileMutex is already released here, so other users can go on.
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
+
+	// Delete directory of the user with all his data
+	if err := utils.DeleteUserData(userID); err != nil {
+		return fmt.Errorf("error deleting user data of ID %d: %v", userID, err)
+	}
+
+	return nil
+}
+
+// removeUserFromUsersFile removes the user from users.json
+func removeUserFromUsersFile(userID int) error {
 	utils.UsersFileMutex.Lock()
 	defer utils.UsersFileMutex.Unlock()
 
@@ -745,11 +757,6 @@ func deleteUserByID(userID int) error {
 
 	if err := utils.WriteUsers(users); err != nil {
 		return fmt.Errorf("error writing users data: %v", err)
-	}
-
-	// Delete directory of the user with all his data
-	if err := utils.DeleteUserData(userID); err != nil {
-		return fmt.Errorf("error deleting user data of ID %d: %v", userID, err)
 	}
 
 	return nil
@@ -795,6 +802,9 @@ func DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		utils.Logger.Printf("Error deleting user account ID %d: %v", userID, err)
 		return
 	}
+
+	// The account is gone, so the cookie is useless from now on
+	utils.ClearTokenCookie(w)
 
 	utils.JSONResponse(w, http.StatusOK, map[string]any{
 		"success": true,

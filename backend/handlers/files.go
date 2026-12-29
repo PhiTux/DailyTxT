@@ -13,9 +13,6 @@ import (
 
 // UploadFile handles uploading a file
 func UploadFile(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID and derived key from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -113,6 +110,10 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 
 	// Clear original file data from memory immediately after encryption
 	fileBytes = nil
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Write file
 	if err := utils.WriteFile(encryptedFile, userID, uuid); err != nil {
@@ -267,9 +268,6 @@ func DownloadFile(w http.ResponseWriter, r *http.Request) {
 // Response format:
 // [{"year":2026,"month":4,"day":11,"filename":"track.gpx","uuid_filename":"...","content":"..."}]
 func GetAllGPXFiles(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.RLock()
-	defer utils.LogsMutex.RUnlock()
-
 	// Get user ID and derived key from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -287,6 +285,10 @@ func GetAllGPXFiles(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("Error getting encryption key: %v", err), http.StatusInternalServerError)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.RLock()
+	defer userLock.RUnlock()
 
 	years, err := utils.GetYears(userID)
 	if err != nil {
@@ -406,9 +408,6 @@ func GetAllGPXFiles(w http.ResponseWriter, r *http.Request) {
 
 // DeleteFile handles deleting a file
 func DeleteFile(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -459,6 +458,10 @@ func DeleteFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid year parameter", http.StatusBadRequest)
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get month data
 	content, err := utils.GetMonth(userID, year, month)
@@ -554,9 +557,6 @@ type RenameFileRequest struct {
 
 // RenameFile handles renaming a file
 func RenameFile(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -593,6 +593,10 @@ func RenameFile(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get month data
 	content, err := utils.GetMonth(userID, req.Year, req.Month)
@@ -687,9 +691,6 @@ type ReorderFilesRequest struct {
 
 // ReorderFiles handles reordering files within a day
 func ReorderFiles(w http.ResponseWriter, r *http.Request) {
-	utils.LogsMutex.Lock()
-	defer utils.LogsMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -711,6 +712,10 @@ func ReorderFiles(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	userLock := utils.UserDataLock(userID)
+	userLock.Lock()
+	defer userLock.Unlock()
 
 	// Get month data
 	content, err := utils.GetMonth(userID, req.Year, req.Month)
