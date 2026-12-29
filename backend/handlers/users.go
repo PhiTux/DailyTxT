@@ -254,6 +254,12 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Only checked here, so that existing accounts (also when migrating from version 1) keep working
+	if strings.TrimSpace(req.Username) == "" || req.Password == "" {
+		http.Error(w, "Username and password must not be empty", http.StatusBadRequest)
+		return
+	}
+
 	result, err := Register(req.Username, req.Password)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Internal Server Error: %v", err), http.StatusInternalServerError)
@@ -278,6 +284,11 @@ func Register(username string, password string) (bool, error) {
 
 	// Check if username already exists
 	if len(users) > 0 {
+		// Is null, if the last user was deleted with version 2.7.4 or older
+		if value, exists := users["users"]; exists && value == nil {
+			users["users"] = []any{}
+		}
+
 		usersList, ok := users["users"].([]any)
 		if !ok {
 			utils.Logger.Printf("users.json is not in the correct format. Key 'users' is missing or not a list.")
@@ -741,7 +752,7 @@ func removeUserFromUsersFile(userID int) error {
 	}
 
 	// Remove user from users list
-	var newUsersList []any
+	newUsersList := []any{} // must not be nil: would be written as null
 	userFound := false
 	for _, u := range usersList {
 		uMap, ok := u.(map[string]any)

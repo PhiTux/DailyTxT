@@ -50,6 +50,79 @@ func checkImportSize(zipReader *zip.Reader, zipSize int64) error {
 	return nil
 }
 
+// decryptHistory returns the history of a day with decrypted texts.
+// Without a key, the texts are expected to be unencrypted.
+func decryptHistory(day map[string]any, key string) []historyText {
+	var result []historyText
+	entries, _ := day["history"].([]any)
+	for _, e := range entries {
+		entry, ok := e.(map[string]any)
+		if !ok {
+			continue
+		}
+		text, _ := entry["text"].(string)
+		date, _ := entry["date_written"].(string)
+		if key != "" {
+			text, _ = utils.DecryptText(text, key)
+			date, _ = utils.DecryptText(date, key)
+		}
+		if text != "" {
+			result = append(result, historyText{Text: text, DateWritten: date})
+		}
+	}
+	return result
+}
+
+// historyText is an older version of a log (unencrypted)
+type historyText struct {
+	Text        string
+	DateWritten string
+}
+
+// appendHistory encrypts the imported entries and appends them to the existing history (already
+// encrypted with the same key). Entries that already exist are skipped, e.g. on a repeated import.
+func appendHistory(history []any, imported []historyText, key string) ([]any, error) {
+	if len(imported) == 0 {
+		return history, nil
+	}
+
+	seen := make(map[historyText]bool)
+	for _, h := range decryptHistory(map[string]any{"history": history}, key) {
+		seen[h] = true
+	}
+	version := 0
+	for _, h := range history {
+		if entry, ok := h.(map[string]any); ok {
+			if v, ok := entry["version"].(float64); ok {
+				version = max(version, int(v))
+			}
+		}
+	}
+
+	for _, h := range imported {
+		if seen[h] {
+			continue
+		}
+		seen[h] = true
+
+		encText, err := utils.EncryptText(h.Text, key)
+		if err != nil {
+			return nil, err
+		}
+		encDate, err := utils.EncryptText(h.DateWritten, key)
+		if err != nil {
+			return nil, err
+		}
+		version++
+		history = append(history, map[string]any{
+			"version":      float64(version),
+			"text":         encText,
+			"date_written": encDate,
+		})
+	}
+	return history, nil
+}
+
 // ImportData handles the import of user data
 func ImportData(w http.ResponseWriter, r *http.Request) {
 	// 1. Auth check
@@ -737,6 +810,14 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 						delete(importDay, "date_written")
 					}
 
+					// The imported history is encrypted and added after merging the day
+					historyKey := ""
+					if isEncrypted {
+						historyKey = importEncKey
+					}
+					importedHistory := decryptHistory(importDay, historyKey)
+					delete(importDay, "history")
+
 					// Merge into existing month data:
 					// if day already exists, imported data becomes current main day content.
 					foundDay := false
@@ -870,6 +951,17 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 							cDays[i] = importDay
 							break
 						}
+					}
+
+					// importDay contains only the existing history of the user at this point
+					existingHistory, _ := importDay["history"].([]any)
+					history, err := appendHistory(existingHistory, importedHistory, currentEncKey)
+					if err != nil {
+						http.Error(w, "Error encrypting history, the import is incomplete", http.StatusInternalServerError)
+						return
+					}
+					if len(history) > 0 {
+						importDay["history"] = history
 					}
 
 					// If day does not exist yet, append as a new day record.

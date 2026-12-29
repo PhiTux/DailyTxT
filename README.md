@@ -185,6 +185,11 @@ The old version 1 has been moved to the [v1 branch](https://github.com/PhiTux/Da
 - Changing the password now logs out all other devices
 - Limited the size of requests (before, a huge request could crash the backend, even without login): 64 KB without login, 500 MB per uploaded file, 5 GB per import (can be changed with `MAX_IMPORT_SIZE_MB`), 20 MB for everything else
 - Imports need much less memory
+- Updated to Go 1.27 and updated dependencies for security reasons
+- Forms and `<style>` inside of logs are no longer rendered (an imported log could imitate a login form)
+- Fixed: registration was impossible after the last user had been deleted
+- The history of imported entries is now stored encrypted (only affects manually created files, own exports do not contain the history)
+- Username and password must not be empty on registration
 ```
 
 
@@ -389,7 +394,7 @@ Changes to testing are:
 
 ## Start developing
 
-You need [Go](https://golang.org/) (at least version 1.24) and [Node.js](https://nodejs.org/) (at least version 24) installed.
+You need [Go](https://golang.org/) (at least version 1.26) and [Node.js](https://nodejs.org/) (at least version 24) installed.
 
 ### Backend
 - `cd backend`

@@ -7,10 +7,15 @@
       "🐞 Bugfix: A full disk or a crash while saving could destroy existing data",
       "🐞 Bugfix: A manipulated zip-import could lead to a crash of the backend",
       "🐞 Bugfix: Page was broken after restarting a container that uses BASE_PATH",
+      "🐞 Bugfix: Registration was impossible after the last user had been deleted",
+      "🐞 Bugfix: The history of imported entries was not stored encrypted (own exports do not contain the history)",
+      "⚙️ Forms and <style> inside of logs are no longer rendered",
+      "⚙️ Username and password must not be empty on registration",
       "⚙️ Login-cookies of deleted accounts are now rejected and removed from the browser",
       "⚙️ The container now restarts automatically if the backend crashes",
       "⚙️ Changing the password now logs out all other devices",
       "⚙️ Limited the size of requests, uploads (500 MB) and imports (5 GB, can be changed with MAX_IMPORT_SIZE_MB)",
+      "⚙️ Updated Go and dependencies for security reasons",
       "⚙️ SECRET_TOKEN is no longer printed to the log",
       "⚙️ Users no longer block each other when saving (e.g. during a large import)"
     ]

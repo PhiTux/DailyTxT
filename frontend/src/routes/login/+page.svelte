@@ -219,7 +219,7 @@
 		const password = document.getElementById('registerPassword').value;
 		const password2 = document.getElementById('registerPassword2').value;
 
-		if (username === '' || password === '') {
+		if (username.trim() === '' || password === '') {
 			show_registration_warning_empty_fields = true;
 			console.error('Please fill out all fields');
 			return;
