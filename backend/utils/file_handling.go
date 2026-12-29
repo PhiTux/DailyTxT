@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/google/uuid"
 )
@@ -35,6 +37,64 @@ var (
 func UserDataLock(userID int) *sync.RWMutex {
 	lock, _ := userDataLocks.LoadOrStore(userID, &sync.RWMutex{})
 	return lock.(*sync.RWMutex)
+}
+
+// writeFileAtomic replaces the content of a file completely or not at all.
+// Truncating and rewriting the file in place would destroy it, if the disk is full or the
+// process dies in between. For users.json this means losing the keys of all users.
+func writeFileAtomic(path string, data []byte) (err error) {
+	// Keep symlinks, permissions and owner as they are
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+
+	// Must be in the same directory, because a rename is only atomic within one filesystem
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			tmp.Close()
+			os.Remove(tmp.Name())
+		}
+	}()
+
+	mode := os.FileMode(0644)
+	if info, statErr := os.Stat(path); statErr == nil {
+		mode = info.Mode().Perm()
+		if stat, ok := info.Sys().(*syscall.Stat_t); ok {
+			// Only possible as root, not important enough to fail
+			_ = tmp.Chown(int(stat.Uid), int(stat.Gid))
+		}
+	}
+	// Not supported by every (network) filesystem, not important enough to fail
+	_ = tmp.Chmod(mode)
+
+	if _, err = tmp.Write(data); err != nil {
+		return err
+	}
+	// Without Sync, the rename could reach the disk before the content
+	if err = tmp.Sync(); err != nil {
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
+// writeJSONFile encodes the content and atomically writes it to the file
+func writeJSONFile(path string, content any, indent bool) error {
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	if indent {
+		encoder.SetIndent("", fmt.Sprintf("%*s", Settings.Indent, ""))
+	}
+	if err := encoder.Encode(content); err != nil {
+		return err
+	}
+	return writeFileAtomic(path, buffer.Bytes())
 }
 
 // GetUsers retrieves the users from the users.json file
@@ -69,42 +129,44 @@ func GetUsers() (map[string]any, error) {
 	return content, nil
 }
 
+// ReadAllSized works like io.ReadAll, but allocates the memory for the expected size at once.
+// io.ReadAll repeatedly copies into larger buffers, which needs a multiple of the memory for large files.
+func ReadAllSized(r io.Reader, size int64) ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.Grow(int(size) + bytes.MinRead)
+	_, err := buffer.ReadFrom(r)
+	return buffer.Bytes(), err
+}
+
 // WriteUsers writes the users to the users.json file
 func WriteUsers(content map[string]any) error {
 	usersIOMutex.Lock()
 	defer usersIOMutex.Unlock()
 
-	// Create the users.json file
+	// Write the users.json file
 	filePath := filepath.Join(Settings.DataPath, "users.json")
-	file, err := os.Create(filePath)
-	if err != nil {
-		Logger.Printf("Error creating users.json: %v", err)
-		return fmt.Errorf("internal server error when trying to create users.json")
-	}
-	defer file.Close()
-
-	// Write the content to the file
-	var encoder *json.Encoder
-	if Settings.Indent > 0 {
-		encoder = json.NewEncoder(file)
-		encoder.SetIndent("", fmt.Sprintf("%*s", Settings.Indent, ""))
-	} else {
-		encoder = json.NewEncoder(file)
-	}
-
-	if err := encoder.Encode(content); err != nil {
-		Logger.Printf("Error encoding users.json: %v", err)
-		return fmt.Errorf("internal server error when trying to encode users.json")
+	if err := writeJSONFile(filePath, content, Settings.Indent > 0); err != nil {
+		Logger.Printf("Error writing users.json: %v", err)
+		return fmt.Errorf("internal server error when trying to write users.json")
 	}
 
 	return nil
 }
 
-// UserExists checks if a user with the given ID is (still) stored in users.json
-func UserExists(userID int) (bool, error) {
+// SessionVersion returns the session version of a user from users.json. It is increased on every
+// password change, which ends all sessions with an older version.
+// It is missing (= 0) as long as the password was never changed.
+func SessionVersion(user map[string]any) int {
+	version, _ := user["session_version"].(float64)
+	return int(version)
+}
+
+// GetSessionVersion returns the session version of the user with the given ID
+// and whether he is (still) stored in users.json
+func GetSessionVersion(userID int) (int, bool, error) {
 	users, err := GetUsers()
 	if err != nil {
-		return false, err
+		return 0, false, err
 	}
 
 	usersList, _ := users["users"].([]any)
@@ -114,11 +176,11 @@ func UserExists(userID int) (bool, error) {
 			continue
 		}
 		if id, ok := user["user_id"].(float64); ok && int(id) == userID {
-			return true, nil
+			return SessionVersion(user), true, nil
 		}
 	}
 
-	return false, nil
+	return 0, false, nil
 }
 
 // GetMonth retrieves the logs for a specific month
@@ -158,27 +220,11 @@ func WriteMonth(userID int, year, month int, content map[string]any) error {
 		return fmt.Errorf("internal server error when trying to create directory %d/%d", userID, year)
 	}
 
-	// Create the month.json file
+	// Write the month.json file
 	filePath := filepath.Join(dirPath, fmt.Sprintf("%02d.json", month))
-	file, err := os.Create(filePath)
-	if err != nil {
-		Logger.Printf("Error creating %s: %v", filePath, err)
-		return fmt.Errorf("internal server error when trying to create %d/%02d.json", year, month)
-	}
-	defer file.Close()
-
-	// Write the content to the file
-	var encoder *json.Encoder
-	if Settings.Indent > 0 {
-		encoder = json.NewEncoder(file)
-		encoder.SetIndent("", fmt.Sprintf("%*s", Settings.Indent, ""))
-	} else {
-		encoder = json.NewEncoder(file)
-	}
-
-	if err := encoder.Encode(content); err != nil {
-		Logger.Printf("Error encoding %s: %v", filePath, err)
-		return fmt.Errorf("internal server error when trying to encode %d/%02d.json", year, month)
+	if err := writeJSONFile(filePath, content, Settings.Indent > 0); err != nil {
+		Logger.Printf("Error writing %s: %v", filePath, err)
+		return fmt.Errorf("internal server error when trying to write %d/%02d.json", year, month)
 	}
 
 	return nil
@@ -221,27 +267,11 @@ func WriteTags(userID int, content map[string]any) error {
 		return fmt.Errorf("internal server error when trying to create directory %d", userID)
 	}
 
-	// Create the tags.json file
+	// Write the tags.json file
 	filePath := filepath.Join(dirPath, "tags.json")
-	file, err := os.Create(filePath)
-	if err != nil {
-		Logger.Printf("Error creating %s: %v", filePath, err)
-		return fmt.Errorf("internal server error when trying to create tags.json")
-	}
-	defer file.Close()
-
-	// Write the content to the file
-	var encoder *json.Encoder
-	if Settings.Development && Settings.Indent > 0 {
-		encoder = json.NewEncoder(file)
-		encoder.SetIndent("", fmt.Sprintf("%*s", Settings.Indent, ""))
-	} else {
-		encoder = json.NewEncoder(file)
-	}
-
-	if err := encoder.Encode(content); err != nil {
-		Logger.Printf("Error encoding %s: %v", filePath, err)
-		return fmt.Errorf("internal server error when trying to encode tags.json")
+	if err := writeJSONFile(filePath, content, Settings.Development && Settings.Indent > 0); err != nil {
+		Logger.Printf("Error writing %s: %v", filePath, err)
+		return fmt.Errorf("internal server error when trying to write tags.json")
 	}
 
 	return nil
@@ -283,17 +313,9 @@ func WriteUserSettings(userID int, content string) error {
 		return fmt.Errorf("internal server error when trying to create directory %d", userID)
 	}
 
-	// Create the settings.encrypted file
+	// Write the settings.encrypted file
 	filePath := filepath.Join(dirPath, "settings.encrypted")
-	file, err := os.Create(filePath)
-	if err != nil {
-		Logger.Printf("Error creating %s: %v", filePath, err)
-		return fmt.Errorf("internal server error when trying to create settings.encrypted")
-	}
-	defer file.Close()
-
-	// Write the content to the file
-	if _, err := file.WriteString(content); err != nil {
+	if err := writeFileAtomic(filePath, []byte(content)); err != nil {
 		Logger.Printf("Error writing %s: %v", filePath, err)
 		return fmt.Errorf("internal server error when trying to write settings.encrypted")
 	}
@@ -339,27 +361,11 @@ func WriteTemplates(userID int, content map[string]any) error {
 		return fmt.Errorf("internal server error when trying to create directory %d", userID)
 	}
 
-	// Create the templates.json file
+	// Write the templates.json file
 	filePath := filepath.Join(dirPath, "templates.json")
-	file, err := os.Create(filePath)
-	if err != nil {
-		Logger.Printf("Error creating %s: %v", filePath, err)
-		return fmt.Errorf("internal server error when trying to create templates.json")
-	}
-	defer file.Close()
-
-	// Write the content to the file
-	var encoder *json.Encoder
-	if Settings.Development && Settings.Indent > 0 {
-		encoder = json.NewEncoder(file)
-		encoder.SetIndent("", fmt.Sprintf("%*s", Settings.Indent, ""))
-	} else {
-		encoder = json.NewEncoder(file)
-	}
-
-	if err := encoder.Encode(content); err != nil {
-		Logger.Printf("Error encoding %s: %v", filePath, err)
-		return fmt.Errorf("internal server error when trying to encode templates.json")
+	if err := writeJSONFile(filePath, content, Settings.Development && Settings.Indent > 0); err != nil {
+		Logger.Printf("Error writing %s: %v", filePath, err)
+		return fmt.Errorf("internal server error when trying to write templates.json")
 	}
 
 	return nil
@@ -436,6 +442,8 @@ func WriteFile(content []byte, userID int, id string) error {
 	// Write the content to the file
 	if _, err := file.Write(content); err != nil {
 		Logger.Printf("Error writing %s/%s: %v", dirPath, id, err)
+		// Do not leave a truncated file behind
+		root.Remove(id)
 		return fmt.Errorf("internal server error when trying to write file %s", id)
 	}
 
@@ -471,7 +479,11 @@ func ReadFile(userID int, id string) ([]byte, error) {
 	defer file.Close()
 
 	// Read the file content
-	content, err := io.ReadAll(file)
+	var size int64
+	if info, err := file.Stat(); err == nil {
+		size = info.Size()
+	}
+	content, err := ReadAllSized(file, size)
 	if err != nil {
 		Logger.Printf("Error reading %s/%s: %v", userFilesDir(userID), id, err)
 		return nil, fmt.Errorf("internal server error when trying to read file %s", id)

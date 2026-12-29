@@ -1227,7 +1227,8 @@
 			.catch((error) => {
 				console.error(error);
 
-				importErrorMessage = error.response.data;
+				// no response, if the server closes the connection during the upload (e.g. file too large)
+				importErrorMessage = error.response?.data || error.message;
 				showImportError = true;
 			})
 			.finally(() => {

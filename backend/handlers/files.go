@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -95,7 +94,7 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Read file into a buffer (more memory efficient)
-	fileBytes, err := io.ReadAll(file)
+	fileBytes, err := utils.ReadAllSized(file, header.Size)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Error reading file: %v", err), http.StatusInternalServerError)
 		return

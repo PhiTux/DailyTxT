@@ -28,6 +28,9 @@ services:
 
       # Set the BASE_PATH if you are running DailyTxT under a subpath (e.g. /dailytxt).
       # - BASE_PATH=/dailytxt
+
+      # Maximum size (in MB) of a zip-file that can be imported (default: 5120 = 5 GB).
+      # - MAX_IMPORT_SIZE_MB=5120
     ports:
       # Change the left port to your needs.
       # You often would only see 8000:80. But this way, port 8000 is publicly accessible (without TLS!).

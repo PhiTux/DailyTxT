@@ -47,6 +47,28 @@ func timeoutMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// Maximum size of a request body
+const (
+	maxBodyPublic  = 64 << 10               // endpoints that do not need a login
+	maxBodyDefault = 20 << 20               // mainly text, but may contain embedded images
+	maxBodyUpload  = 500<<20 + maxBodyExtra // max. size of a single file
+	maxBodyExtra   = 64 << 10               // other form fields sent along with a file
+)
+
+// maxBodySize returns the limit for the given path (as seen by the API sub-router)
+func maxBodySize(path string) int64 {
+	switch path {
+	case "/users/login", "/users/register", "/logs/backupUser":
+		return maxBodyPublic
+	case "/logs/uploadFile":
+		return maxBodyUpload
+	case "/logs/importData":
+		return utils.Settings.MaxImportSize() + maxBodyExtra
+	default:
+		return maxBodyDefault
+	}
+}
+
 func main() {
 	// Setup logging
 	logger := log.New(os.Stdout, "dailytxt: ", log.LstdFlags|log.Lmicroseconds|log.Lshortfile)
@@ -141,7 +163,7 @@ func main() {
 
 	// Root mux mounts API under /api/
 	rootMux := http.NewServeMux()
-	rootMux.Handle("/api/", http.StripPrefix("/api", api))
+	rootMux.Handle("/api/", http.StripPrefix("/api", middleware.LimitBody(maxBodySize, api)))
 
 	var handler http.Handler = rootMux
 

@@ -24,19 +24,22 @@ type Claims struct {
 	UserID     int    `json:"user_id"`
 	Username   string `json:"name"`
 	DerivedKey string `json:"derived_key"`
+	// Must match the value in users.json, see SessionVersion()
+	SessionVersion int `json:"session_version"`
 	jwt.RegisteredClaims
 }
 
 // GenerateToken creates a new JWT token
-func GenerateToken(userID int, username, derivedKey string) (string, error) {
+func GenerateToken(userID int, username, derivedKey string, sessionVersion int) (string, error) {
 	// Create expiration time
 	expirationTime := time.Now().Add(time.Duration(Settings.LogoutAfterDays) * 24 * time.Hour)
 
 	// Create claims
 	claims := &Claims{
-		UserID:     userID,
-		Username:   username,
-		DerivedKey: derivedKey,
+		UserID:         userID,
+		Username:       username,
+		DerivedKey:     derivedKey,
+		SessionVersion: sessionVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expirationTime),
 		},

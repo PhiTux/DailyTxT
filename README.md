@@ -108,6 +108,9 @@ services:
 
       # Set the BASE_PATH if you are running DailyTxT under a subpath (e.g. /dailytxt).
       # - BASE_PATH=/dailytxt
+
+      # Maximum size (in MB) of a zip-file that can be imported (default: 5120 = 5 GB).
+      # - MAX_IMPORT_SIZE_MB=5120
     ports:
       # Change the left port to your needs.
       # You often would only see 8000:80. But this way, port 8000 is publicly accessible (without TLS!).
@@ -174,6 +177,14 @@ The old version 1 has been moved to the [v1 branch](https://github.com/PhiTux/Da
 - Login-cookies of deleted accounts are now rejected and removed from the browser
 - Users no longer block each other when saving (e.g. during a large import)
 - Large uploads (> 10 MB) and imports (> 50 MB) no longer leave an unencrypted temporary copy inside the container (on `/tmp`). 
+- Files are now written atomically: a full disk or a crash can no longer destroy `users.json` or saved entries
+- Manipulated zip-imports ("zip bombs") are rejected
+- The container now stops (and gets restarted by Docker) if the backend crashes, instead of only showing "502 Bad Gateway"
+- `SECRET_TOKEN` is no longer printed to the log
+- Fixed broken page after restarting a container that uses `BASE_PATH`
+- Changing the password now logs out all other devices
+- Limited the size of requests (before, a huge request could crash the backend, even without login): 64 KB without login, 500 MB per uploaded file, 5 GB per import (can be changed with `MAX_IMPORT_SIZE_MB`), 20 MB for everything else
+- Imports need much less memory
 ```
 
 

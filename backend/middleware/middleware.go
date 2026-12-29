@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -37,6 +38,22 @@ func CORS(next http.Handler) http.Handler {
 	})
 }
 
+// LimitBody rejects requests whose body is larger than allowed for the path
+func LimitBody(maxSize func(path string) int64, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		limit := maxSize(r.URL.Path)
+		if r.ContentLength > limit {
+			w.Header().Set("Connection", "close") // do not wait for the rest of the body
+			http.Error(w, fmt.Sprintf("The request is too large (max. %s)", utils.FormatSize(limit)), http.StatusRequestEntityTooLarge)
+			utils.Logger.Printf("Request too large (%d bytes, max. %d): %s %s", r.ContentLength, limit, r.Method, r.URL.Path)
+			return
+		}
+		// Also covers requests that do not announce their size (chunked)
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		next.ServeHTTP(w, r)
+	})
+}
+
 // RequireAuth middleware checks if user is authenticated
 func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -57,8 +74,9 @@ func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		// The token stays valid until it expires, so check if the account still exists
-		exists, err := utils.UserExists(claims.UserID)
+		// The token itself stays valid until it expires, so check if the account still exists
+		// and if the password has been changed since the login
+		sessionVersion, exists, err := utils.GetSessionVersion(claims.UserID)
 		if err != nil {
 			// Not the user's fault, so do not log him out
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
@@ -69,6 +87,13 @@ func RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 			utils.ClearTokenCookie(w)
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			utils.Logger.Printf("Unauthorized access attempt, user %d does not exist anymore: %s %s", claims.UserID, r.Method, r.URL.Path)
+			return
+		}
+
+		if claims.SessionVersion != sessionVersion {
+			utils.ClearTokenCookie(w)
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			utils.Logger.Printf("Unauthorized access attempt, session of user %d was ended by a password change: %s %s", claims.UserID, r.Method, r.URL.Path)
 			return
 		}
 

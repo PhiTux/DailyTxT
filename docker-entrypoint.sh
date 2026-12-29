@@ -13,6 +13,17 @@ BACKEND_PID=$!
 
 echo "Started backend (PID $BACKEND_PID)"
 
+# The files are edited below. Always start from the original ones, because the
+# changes would be applied twice when the container is restarted.
+HTML_DIR=/usr/share/nginx/html
+ORIG_DIR=/usr/share/nginx/html-orig
+if [ ! -f "$ORIG_DIR/.complete" ]; then
+    mkdir -p "$ORIG_DIR"
+    cp "$HTML_DIR/index.html" "$HTML_DIR/manifest.webmanifest" "$ORIG_DIR/"
+    touch "$ORIG_DIR/.complete"
+fi
+cp "$ORIG_DIR/index.html" "$ORIG_DIR/manifest.webmanifest" "$HTML_DIR/"
+
 # Edit some files to make dailytxt work on a subpath provided by BASE_PATH 
 if [ -n "${BASE_PATH:-}" ]; then
     # remove leading and trailing slash if exists
@@ -38,5 +49,33 @@ fi
 # export PUBLIC_DEMO_MODE variable for frontend usage
 sed -i "s|\'%PUBLIC_DEMO_MODE%\'|$PUBLIC_DEMO_MODE|g" /usr/share/nginx/html/index.html
 
-# Start nginx in foreground
-exec nginx -g 'daemon off;'
+nginx -g 'daemon off;' &
+NGINX_PID=$!
+
+# Forward the stop-signal, so that both processes can shut down gracefully
+STOPPING=""
+stop() {
+    STOPPING=1
+    kill -QUIT "$NGINX_PID" 2>/dev/null || true
+    kill -TERM "$BACKEND_PID" 2>/dev/null || true
+}
+trap stop TERM INT QUIT
+
+# Wait until one of the two processes exits. Without the backend (e.g. killed because of too little
+# memory) nginx would only answer with "502 Bad Gateway", so stop the whole container then
+# and let Docker restart it. ("wait -n" does not work reliably in busybox.)
+while [ -z "$STOPPING" ] && kill -0 "$BACKEND_PID" 2>/dev/null && kill -0 "$NGINX_PID" 2>/dev/null; do
+    sleep 2 &
+    wait $! || true # is interrupted immediately by a stop-signal
+done
+
+if [ -n "$STOPPING" ]; then
+    wait "$NGINX_PID" "$BACKEND_PID" || true
+    exit 0
+fi
+
+echo "Backend or nginx exited unexpectedly. Stopping container..."
+trap - TERM INT QUIT
+# Do not wait for open connections here, so that the restart is not delayed
+kill -KILL "$NGINX_PID" "$BACKEND_PID" 2>/dev/null || true
+exit 1

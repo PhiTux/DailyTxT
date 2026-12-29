@@ -2,13 +2,11 @@ package handlers
 
 import (
 	"archive/zip"
-	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,6 +15,40 @@ import (
 
 	"github.com/phitux/dailytxt/backend/utils"
 )
+
+// Limits for the uncompressed content of an imported zip file. A tiny zip file can contain
+// gigabytes of data ("zip bomb"). Every entry is read into memory as a whole.
+const (
+	importMaxFileSize = 500 << 20 // same as for a single upload
+	importMaxJSONSize = 50 << 20  // needs a multiple of this in memory when decoded
+	importMaxRatio    = 10        // the limits are raised to this multiple of the compressed size
+)
+
+// checkImportSize checks the uncompressed sizes before anything is read or written.
+// Everything below the fixed limits is accepted, no matter how well it is compressed.
+// The sizes in the zip header can be trusted: archive/zip returns an error when
+// an entry contains more data than declared.
+func checkImportSize(zipReader *zip.Reader, zipSize int64) error {
+	// The same amount of data could be imported without any compression
+	maxTotal := uint64(max(utils.Settings.MaxImportSize(), zipSize*importMaxRatio))
+	var total uint64
+	for _, f := range zipReader.File {
+		limit := uint64(importMaxJSONSize)
+		if strings.HasPrefix(f.Name, "files/") {
+			limit = importMaxFileSize
+		}
+		compressed := min(f.CompressedSize64, uint64(zipSize)) // do not trust this size
+		limit = max(limit, compressed*importMaxRatio)
+		if f.UncompressedSize64 > limit {
+			return fmt.Errorf("%q in the zip file is too large (max. %s)", f.Name, utils.FormatSize(int64(limit)))
+		}
+		total += f.UncompressedSize64
+		if total > maxTotal {
+			return fmt.Errorf("the uncompressed content of the zip file is too large (max. %s)", utils.FormatSize(int64(maxTotal)))
+		}
+	}
+	return nil
+}
 
 // ImportData handles the import of user data
 func ImportData(w http.ResponseWriter, r *http.Request) {
@@ -53,18 +85,12 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 	// because RequireAuth passes on a copy of the request.
 	defer r.MultipartForm.RemoveAll()
 
-	file, _, err := r.FormFile("file")
+	file, fileHeader, err := r.FormFile("file")
 	if err != nil {
 		http.Error(w, "Missing file part", http.StatusBadRequest)
 		return
 	}
 	defer file.Close()
-
-	fileBytes, err := io.ReadAll(file)
-	if err != nil {
-		http.Error(w, "Error reading file", http.StatusInternalServerError)
-		return
-	}
 
 	encryptedStr := r.FormValue("encrypted")
 	isEncrypted := encryptedStr == "true"
@@ -110,9 +136,14 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 3. Open Zip
-	zipReader, err := zip.NewReader(bytes.NewReader(fileBytes), int64(len(fileBytes)))
+	// Read directly from the (temp) file, because backups can be larger than the available memory
+	zipReader, err := zip.NewReader(file, fileHeader.Size)
 	if err != nil {
 		http.Error(w, "Invalid zip file", http.StatusBadRequest)
+		return
+	}
+	if err := checkImportSize(zipReader, fileHeader.Size); err != nil {
+		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
 		return
 	}
 
@@ -363,7 +394,10 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 			}
 			currentTagsRaw["tags"] = cTags
 			currentTagsRaw["next_id"] = float64(nextID)
-			utils.WriteTags(userID, currentTagsRaw)
+			if err := utils.WriteTags(userID, currentTagsRaw); err != nil {
+				http.Error(w, "Error writing tags, the import is incomplete", http.StatusInternalServerError)
+				return
+			}
 		}
 	}
 
@@ -417,7 +451,7 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 
-			content, err := io.ReadAll(rc)
+			content, err := utils.ReadAllSized(rc, int64(f.UncompressedSize64))
 			rc.Close()
 			if err != nil {
 				utils.Logger.Printf("Error reading zip file %s: %v", f.Name, err)
@@ -844,7 +878,10 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				currentMonthData["days"] = cDays
-				utils.WriteMonth(userID, year, month, currentMonthData)
+				if err := utils.WriteMonth(userID, year, month, currentMonthData); err != nil {
+					http.Error(w, "Error writing logs, the import is incomplete", http.StatusInternalServerError)
+					return
+				}
 			}
 		}
 	}
@@ -902,7 +939,10 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			currTmplData["templates"] = cItems
-			utils.WriteTemplates(userID, currTmplData)
+			if err := utils.WriteTemplates(userID, currTmplData); err != nil {
+				http.Error(w, "Error writing templates, the import is incomplete", http.StatusInternalServerError)
+				return
+			}
 		}
 	}
 

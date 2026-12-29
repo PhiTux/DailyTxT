@@ -46,6 +46,9 @@ func Login(w http.ResponseWriter, r *http.Request) {
 	var userID int
 	found := false
 	var username string
+	// Read before the password is checked: if the password is changed in the
+	// meantime, the new session is already outdated and gets rejected.
+	var sessionVersion int
 
 	for _, u := range usersList {
 		user, ok := u.(map[string]any)
@@ -58,6 +61,7 @@ func Login(w http.ResponseWriter, r *http.Request) {
 			if id, ok := user["user_id"].(float64); ok {
 				userID = int(id)
 			}
+			sessionVersion = utils.SessionVersion(user)
 			break
 		}
 	}
@@ -194,7 +198,7 @@ func Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Create JWT token
-	token, err := utils.GenerateToken(userID, username, derivedKey)
+	token, err := utils.GenerateToken(userID, username, derivedKey, sessionVersion)
 	if err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
@@ -648,6 +652,10 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 	// Remove backup codes if they exist
 	user["backup_codes"] = []any{}
 
+	// End all other sessions of this user
+	sessionVersion := utils.SessionVersion(user) + 1
+	user["session_version"] = sessionVersion
+
 	// Update users data
 	for i, u := range usersList {
 		if uMap, ok := u.(map[string]any); ok && uMap["user_id"] == userID {
@@ -666,7 +674,7 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// create new JWT token with updated derived key
-	token, err := utils.GenerateToken(userID, user["username"].(string), base64.StdEncoding.EncodeToString(newDerivedKey))
+	token, err := utils.GenerateToken(userID, user["username"].(string), base64.StdEncoding.EncodeToString(newDerivedKey), sessionVersion)
 	if err != nil {
 		utils.JSONResponse(w, http.StatusInternalServerError, map[string]any{
 			"success": false,

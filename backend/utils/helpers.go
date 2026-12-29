@@ -44,6 +44,20 @@ type AppSettings struct {
 	Indent            int      `json:"indent"`
 	AllowRegistration bool     `json:"allow_registration"`
 	BasePath          string   `json:"base_path"`
+	MaxImportSizeMB   int      `json:"max_import_size_mb"`
+}
+
+// MaxImportSize returns the maximum size of an imported zip file in bytes
+func (s AppSettings) MaxImportSize() int64 {
+	return int64(s.MaxImportSizeMB) << 20
+}
+
+// FormatSize returns a size in bytes as readable text
+func FormatSize(bytes int64) string {
+	if bytes >= 1<<20 {
+		return fmt.Sprintf("%d MB", bytes>>20)
+	}
+	return fmt.Sprintf("%d KB", bytes>>10)
 }
 
 // Global settings
@@ -104,6 +118,7 @@ func InitSettings() error {
 		Indent:            0,
 		AllowRegistration: false,
 		BasePath:          "/",
+		MaxImportSizeMB:   5 * 1024,
 	}
 
 	fmt.Print("\nDetected the following settings:\n================\n")
@@ -119,10 +134,13 @@ func InitSettings() error {
 	}
 	fmt.Printf("Development Mode: %t\n", Settings.Development)
 
+	// Never print the token itself: it allows to create valid login-cookies for every user
 	if secretToken := os.Getenv("SECRET_TOKEN"); secretToken != "" {
 		Settings.SecretToken = secretToken
+		fmt.Println("Secret Token: (set)")
+	} else {
+		fmt.Println("Secret Token: (not set, using a random one - all users are logged out on every restart)")
 	}
-	fmt.Printf("Secret Token: %s\n", Settings.SecretToken)
 
 	if logoutDays := os.Getenv("LOGOUT_AFTER_DAYS"); logoutDays != "" {
 		// Parse logoutDays to int
@@ -166,6 +184,15 @@ func InitSettings() error {
 		Settings.BasePath = basePath
 	}
 	fmt.Printf("Base Path: %s\n", Settings.BasePath)
+
+	if maxImportSize := os.Getenv("MAX_IMPORT_SIZE_MB"); maxImportSize != "" {
+		if size, err := strconv.Atoi(strings.TrimSpace(maxImportSize)); err == nil && size > 0 && size <= 1<<30 {
+			Settings.MaxImportSizeMB = size
+		} else {
+			fmt.Printf("Ignoring invalid MAX_IMPORT_SIZE_MB: %q\n", maxImportSize)
+		}
+	}
+	fmt.Printf("Max Import Size: %d MB\n", Settings.MaxImportSizeMB)
 
 	fmt.Print("================\n\n")
 
