@@ -4,6 +4,9 @@ set -e
 # Ensure data directory exists
 mkdir -p "${DATA_PATH:-/data}"
 
+# Remove unencrypted temp files of uploads that were interrupted by a crash or shutdown
+rm -f "${TMPDIR:-/tmp}"/multipart-*
+
 # Run backend in background
 /usr/local/bin/dailytxt &
 BACKEND_PID=$!

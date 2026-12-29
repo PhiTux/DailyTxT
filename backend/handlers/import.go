@@ -49,6 +49,9 @@ func ImportData(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("Error parsing form: %v", err), http.StatusBadRequest)
 		return
 	}
+	// The temp files contain unencrypted data! net/http does not delete them here,
+	// because RequireAuth passes on a copy of the request.
+	defer r.MultipartForm.RemoveAll()
 
 	file, _, err := r.FormFile("file")
 	if err != nil {

@@ -4,6 +4,7 @@
     "changes": [
       "🐞 Bugfix: Changing the password or username could block the login for all users",
       "⚙️ Login-cookies of deleted accounts are now rejected and removed from the browser",
+      "🐞 Bugfix: Large uploads and imports left an unencrypted temporary copy inside the container (removed when the container is recreated)",
       "⚙️ Users no longer block each other when saving (e.g. during a large import)"
     ]
   },

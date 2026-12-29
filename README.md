@@ -170,10 +170,10 @@ The old version 1 has been moved to the [v1 branch](https://github.com/PhiTux/Da
 
 #### 2.7.5-testing.1 (2026-12-29)
 ```
-- Fixed a deadlock when changing passwords
-- Fixed the same problem when changing usernames
+- Fixed a deadlock when changing passwords or usernames
 - Login-cookies of deleted accounts are now rejected and removed from the browser
 - Users no longer block each other when saving (e.g. during a large import)
+- Large uploads (> 10 MB) and imports (> 50 MB) no longer leave an unencrypted temporary copy inside the container (on `/tmp`). 
 ```
 
 

@@ -26,10 +26,14 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Parse form
-	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB max
+	// Up to 10 MB will be kept in memory, rest will be stored in temp files
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
 		http.Error(w, fmt.Sprintf("Error parsing form: %v", err), http.StatusBadRequest)
 		return
 	}
+	// The temp files contain unencrypted data! net/http does not delete them here,
+	// because RequireAuth passes on a copy of the request.
+	defer r.MultipartForm.RemoveAll()
 
 	// Get form values
 	dayStr := r.FormValue("day")
