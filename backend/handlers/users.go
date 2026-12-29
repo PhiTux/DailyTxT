@@ -486,9 +486,6 @@ type ChangePasswordRequest struct {
 
 // ChangePassword changes the user's password
 func ChangePassword(w http.ResponseWriter, r *http.Request) {
-	utils.UsersFileMutex.Lock()
-	defer utils.UsersFileMutex.Unlock()
-
 	// Get user ID from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -535,6 +532,10 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	// CheckPasswordForUser takes this lock itself, so it must not be held before this point
+	utils.UsersFileMutex.Lock()
+	defer utils.UsersFileMutex.Unlock()
 
 	// Get user data
 	users, err := utils.GetUsers()
@@ -874,9 +875,6 @@ func CreateBackupCodes(w http.ResponseWriter, r *http.Request) {
 
 // ChangeUsername handles changing a user's username
 func ChangeUsername(w http.ResponseWriter, r *http.Request) {
-	utils.UsersFileMutex.Lock()
-	defer utils.UsersFileMutex.Unlock()
-
 	// Get user info from context
 	userID, ok := r.Context().Value(utils.UserIDKey).(int)
 	if !ok {
@@ -913,6 +911,10 @@ func ChangeUsername(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	// CheckPasswordForUser takes this lock itself, so it must not be held before this point
+	utils.UsersFileMutex.Lock()
+	defer utils.UsersFileMutex.Unlock()
 
 	// Get users
 	users, err := utils.GetUsers()
